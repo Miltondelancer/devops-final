@@ -20,30 +20,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Diagnostico de secrets
+      - name: Limpiar secrets
         env:
           U: ${{ secrets.DOCKERHUB_USERNAME }}
           T: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          echo "::notice::Largo usuario: ${#U}"
-          echo "::notice::Largo token: ${#T}"
-          case "$U" in *[[:space:]]*) echo "::notice::PROBLEMA: el usuario tiene espacios o saltos";; *) echo "::notice::Usuario sin espacios";; esac
-          case "$T" in *[[:space:]]*) echo "::notice::PROBLEMA: el token tiene espacios o saltos";; *) echo "::notice::Token sin espacios";; esac
-          case "$T" in dckr_pat_*) echo "::notice::Token con formato correcto";; *) echo "::notice::PROBLEMA: el token no empieza con dckr_pat_";; esac
-          case "$U" in *@*) echo "::notice::PROBLEMA: el usuario parece un correo";; esac
+          U=$(printf '%s' "$U" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          T=$(printf '%s' "$T" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          echo "::notice::Usuario limpio: ${#U} caracteres"
+          echo "::notice::Token limpio: ${#T} caracteres"
+          echo "DH_USER=$U" >> "$GITHUB_ENV"
+          echo "DH_TOKEN=$T" >> "$GITHUB_ENV"
       - uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          username: ${{ env.DH_USER }}
+          password: ${{ env.DH_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/devops-final:latest
+          tags: ${{ env.DH_USER }}/devops-final:latest
 
   deploy:
     needs: docker
     runs-on: ubuntu-latest
     steps:
-      - run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
-
+      - run: curl -X POST "$HOOK"
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
