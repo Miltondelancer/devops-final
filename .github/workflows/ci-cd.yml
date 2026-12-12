@@ -20,6 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Diagnostico de secrets
+        env:
+          U: ${{ secrets.DOCKERHUB_USERNAME }}
+          T: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "Largo usuario: ${#U}"
+          echo "Largo token: ${#T}"
+          case "$U" in *[[:space:]]*) echo "PROBLEMA: el usuario tiene espacios o saltos";; *) echo "Usuario sin espacios";; esac
+          case "$T" in *[[:space:]]*) echo "PROBLEMA: el token tiene espacios o saltos";; *) echo "Token sin espacios";; esac
+          case "$T" in dckr_pat_*) echo "Token con formato correcto";; *) echo "PROBLEMA: el token no empieza con dckr_pat_";; esac
+          case "$U" in *@*) echo "PROBLEMA: el usuario parece un correo";; esac
       - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
